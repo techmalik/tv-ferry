@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.3
+- Before macOS asks for the "login" keychain password after an update, TV Ferry explains that it is the password you use to log in to your Mac, and to choose Always Allow.
+
 ## 0.3.2
 - **Updates install themselves.** Check for Updates now offers **Install and Restart**: TV Ferry downloads the new version from GitHub, checks it against the release's checksums and its code signature, swaps it in and restarts. No browser download, so no "Apple could not verify" warning and no copy sent to the Trash. Falls back to the download page when TV Ferry isn't in a folder it can write to.
 

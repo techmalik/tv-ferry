@@ -171,6 +171,12 @@ enum Main {
         } else if let i = args.firstIndex(of: "--selftest") {
             SelfTest.run(Array(args[(i + 1)...]))
         } else {
+            // After an update, macOS asks for the "login" keychain password before TV Ferry can read the TV password.
+            // Explain that first (skipped in test runs that keep out of the Keychain).
+            let env = ProcessInfo.processInfo.environment
+            if !(env["TVFERRY_DEBUG"] == "1" && env["TVFERRY_NO_KEYCHAIN"] == "1") {
+                KeychainNote.showIfNeeded(service: "TV Ferry", account: "tv")
+            }
             TVFerryApp.main()
         }
     }
