@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1
 - **Network debugging (ADB) can send to a USB drive plugged into the TV.** Browse the TV… shows a **USB drives** folder when one is connected; pick a folder on it as the destination. Clearer message when a drive is read-only (often NTFS).
 
 ## 0.3.0
