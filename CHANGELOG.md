@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.2
+- **Updates install themselves.** Check for Updates now offers **Install and Restart**: TV Ferry downloads the new version from GitHub, checks it against the release's checksums and its code signature, swaps it in and restarts. No browser download, so no "Apple could not verify" warning and no copy sent to the Trash. Falls back to the download page when TV Ferry isn't in a folder it can write to.
+
 ## 0.3.1
 - **Network debugging (ADB) can send to a USB drive plugged into the TV.** Browse the TV… shows a **USB drives** folder when one is connected; pick a folder on it as the destination. Clearer message when a drive is read-only (often NTFS).
 

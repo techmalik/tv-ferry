@@ -89,7 +89,7 @@ Or [build it yourself](#build-from-source) in under a minute.
 
 ## Updates and feedback
 
-- **Updates:** **TV Ferry → Check for Updates…** asks GitHub for the latest release. Turn on **Check for Updates Automatically** for a daily check. When there's a new version, TV Ferry offers to download it; quit TV Ferry and drag the new one into Applications. Your TV settings are kept.
+- **Updates:** **TV Ferry → Check for Updates…** asks GitHub for the latest release. Turn on **Check for Updates Automatically** for a daily check. When there's a new version, choose **Install and Restart**: TV Ferry downloads it, checks it, and restarts into the new version. Your TV settings are kept.
 - **Send Feedback…** (Help menu, or the speech-bubble button in the window) opens a small form. Type your message, optionally take or attach a screenshot, and press **Send**: it goes straight to the author's inbox.
 - **Privacy:** no telemetry. TV Ferry only talks to your TV, plus two optional things: the feedback form, only when you press Send (sent over HTTPS via formsubmit.co), and the daily update check, if you turn it on (a plain request to GitHub's API, with nothing about you or your Mac).
 

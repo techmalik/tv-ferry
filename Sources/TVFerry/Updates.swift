@@ -7,6 +7,9 @@ enum Updates {
         let page: URL
         let download: URL?
         let notes: String
+        /// The .zip TV Ferry installs itself, and the checksums that vouch for it.
+        var zip: URL? = nil
+        var sums: URL? = nil
     }
 
     static let api = URL(string: "https://api.github.com/repos/techmalik/tv-ferry/releases/latest")!
@@ -24,7 +27,8 @@ enum Updates {
             }.first
         }
         let dmg = asset(".dmg") ?? asset(".zip")
-        return Release(version: normalize(tag), page: page, download: dmg, notes: json["body"] as? String ?? "")
+        return Release(version: normalize(tag), page: page, download: dmg, notes: json["body"] as? String ?? "",
+                       zip: asset(".zip"), sums: asset("SHA256SUMS.txt"))
     }
 
     static func normalize(_ v: String) -> String {
@@ -89,18 +93,22 @@ enum Updates {
         let a = NSAlert()
         a.messageText = "TV Ferry \(r.version) is available"
         let notes = r.notes.count > 600 ? String(r.notes.prefix(600)) + "…" : r.notes
-        a.informativeText = "You have \(AppInfo.version).\n\n\(notes)\n\nDownload the new version, quit TV Ferry and drag the new one into Applications. Your TV settings are kept."
-        a.addButton(withTitle: r.download != nil ? "Download" : "Open Release Page")
+        let canInstall = r.zip != nil && r.sums != nil && SelfUpdater.blockedReason(for: Bundle.main.bundleURL) == nil
+        a.informativeText = "You have \(AppInfo.version).\n\n\(notes)\n\n"
+            + (canInstall ? "TV Ferry downloads the new version, checks it, and restarts. Your TV settings are kept."
+                          : "Download the new version, quit TV Ferry and drag the new one into Applications. Your TV settings are kept.")
+        a.addButton(withTitle: canInstall ? "Install and Restart" : (r.download != nil ? "Download" : "Open Release Page"))
         a.addButton(withTitle: "Later")
         if !userInitiated { a.addButton(withTitle: "Skip This Version") }
         switch a.runModal() {
-        case .alertFirstButtonReturn: NSWorkspace.shared.open(r.download ?? r.page)
+        case .alertFirstButtonReturn:
+            if canInstall { SelfUpdater.installAndRelaunch(r) } else { NSWorkspace.shared.open(r.download ?? r.page) }
         case .alertThirdButtonReturn: Prefs.skippedVersion = r.version
         default: break
         }
     }
 
-    @MainActor private static func alert(_ title: String, _ text: String, page: URL?) {
+    @MainActor static func alert(_ title: String, _ text: String, page: URL?) {
         NSApp.activate(ignoringOtherApps: true)
         let a = NSAlert()
         a.messageText = title

@@ -129,4 +129,29 @@ grep -q "root: .*\"storage\"" <<<"$out" || fail "USB drives not offered at the t
 grep -q "done | Movie (2024).mkv -> /storage/1A2B-3C4D/Movies/Movie (2024).mkv | 52428800/52428800 resumedFrom=0 verified=true" <<<"$out" || fail "USB drive upload: $out"
 cmp "Movie (2024).mkv" "$WORK/storage/1A2B-3C4D/Movies/Movie (2024).mkv" || fail "USB drive copy differs"
 
+echo "== self-update: installs a checked release in place, refuses anything else"
+mkapp() {  # mkapp <path/TV Ferry.app> <version> <bundle id>
+  mkdir -p "$1/Contents/MacOS"; cp "$BIN" "$1/Contents/MacOS/TVFerry"
+  cat > "$1/Contents/Info.plist" <<PL
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>$3</string><key>CFBundleExecutable</key><string>TVFerry</string>
+<key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>$2</string></dict></plist>
+PL
+  codesign --force --sign - "$1" 2>/dev/null
+}
+mkzip() { mkdir -p "$WORK/upd/$1"; mkapp "$WORK/upd/$1/TV Ferry.app" "$2" "$3"; (cd "$WORK/upd/$1" && ditto -c -k --keepParent "TV Ferry.app" ../$1.zip); }
+ver() { /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$1/Contents/Info.plist"; }
+mkdir -p "$WORK/installed"; TARGET="$WORK/installed/TV Ferry.app"; mkapp "$TARGET" 0.0.1 io.github.techmalik.tvferry
+mkzip good 9.9.9 io.github.techmalik.tvferry; mkzip impostor 9.9.9 com.example.other; mkzip older 0.0.0 io.github.techmalik.tvferry
+sha() { shasum -a 256 "$1" | cut -d' ' -f1; }
+out=$("$BIN" --install-update-zip "$WORK/upd/good.zip" 0000000000000000000000000000000000000000000000000000000000000000 "$TARGET" || true)
+grep -q "checksum" <<<"$out" && [[ "$(ver "$TARGET")" == 0.0.1 ]] || fail "bad checksum not refused: $out"
+out=$("$BIN" --install-update-zip "$WORK/upd/impostor.zip" "$(sha "$WORK/upd/impostor.zip")" "$TARGET" || true)
+grep -q "isn't a TV Ferry app" <<<"$out" && [[ "$(ver "$TARGET")" == 0.0.1 ]] || fail "other app not refused: $out"
+out=$("$BIN" --install-update-zip "$WORK/upd/good.zip" "$(sha "$WORK/upd/good.zip")" "$TARGET" || true)
+grep -q "installed 9.9.9" <<<"$out" && [[ "$(ver "$TARGET")" == 9.9.9 ]] || fail "good update not installed: $out"
+codesign --verify --deep --strict "$TARGET" || fail "installed copy's signature broken"
+out=$("$BIN" --install-update-zip "$WORK/upd/older.zip" "$(sha "$WORK/upd/older.zip")" "$TARGET" || true)
+grep -q "isn't newer" <<<"$out" && [[ "$(ver "$TARGET")" == 9.9.9 ]] || fail "downgrade not refused: $out"
+
 echo "All end-to-end checks passed."

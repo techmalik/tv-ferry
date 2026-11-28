@@ -148,6 +148,13 @@ enum Main {
                 } catch { print("error:", error.localizedDescription); exit(1) }
             }
             dispatchMain()
+        } else if let i = args.firstIndex(of: "--install-update-zip"), args.count > i + 3 {
+            // Test hook: installs <zip> (checked against <sha256>) over the app at <target.app>, without relaunching.
+            do {
+                let v = try SelfUpdater.installZip(URL(fileURLWithPath: args[i + 1]), expectedSHA256: args[i + 2],
+                                                   replacing: URL(fileURLWithPath: args[i + 3]))
+                print("installed \(v)"); exit(0)
+            } catch { print("update refused:", error.localizedDescription); exit(1) }
         } else if let i = args.firstIndex(of: "--feedback-test") {
             // Posts a test message to the endpoint given (never the real inbox unless you pass it).
             UserDefaults.standard.set(args[i + 1], forKey: "feedbackEndpointOverride")
