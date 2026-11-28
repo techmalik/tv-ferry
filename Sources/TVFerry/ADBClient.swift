@@ -105,10 +105,25 @@ enum ADBClient {
     /// Single-quotes a string for the TV's shell.
     static func quote(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
 
-    /// TV Ferry's paths ("/Movies/Film.mkv") live in the TV's internal storage.
+    /// TV Ferry's paths ("/Movies/Film.mkv") live in the TV's internal storage, except paths under
+    /// /storage, which are USB drives plugged into the TV ("/storage/1A2B-3C4D/Movies") and are used as they are.
     static func androidPath(_ path: String) -> String {
         let comps = path.split(separator: "/")
+        if comps.first == "storage" { return "/" + comps.joined(separator: "/") }
         return "/sdcard" + (comps.isEmpty ? "" : "/" + comps.joined(separator: "/"))
+    }
+
+    /// Folders under /storage that are the TV's own internal storage, not plugged-in drives.
+    private static let notDrives: Set<String> = ["emulated", "self", "sdcard0"]
+
+    /// USB drives (and SD cards) currently mounted on the TV, by their folder name under /storage.
+    static func drives(serial: String) async -> [String] {
+        let r = await shell(serial, "ls -1 /storage/")
+        guard r.ok else { return [] }
+        return String(decoding: r.stdout, as: UTF8.self).split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "\r/ ")) }
+            .filter { !$0.isEmpty && !notDrives.contains($0) }
+            .sorted()
     }
 
     /// nil once the TV is connected and has allowed this Mac; otherwise what to do about it.
@@ -135,6 +150,17 @@ enum ADBClient {
 
     static func list(_ dir: String, serial: String) async throws -> [RemoteEntry] {
         if let err = await connect(serial) { throw ADBError(err) }
+        let comps = dir.split(separator: "/")
+        // The /storage folder: one entry per plugged-in drive.
+        if comps == ["storage"] {
+            return await drives(serial: serial).map {
+                RemoteEntry(name: $0, isDirectory: true, size: nil, label: "USB drive (\($0))", isDrive: true)
+            }
+        }
+        var top: [RemoteEntry] = []
+        if comps.isEmpty, !(await drives(serial: serial)).isEmpty {
+            top.append(RemoteEntry(name: "storage", isDirectory: true, size: nil, label: "USB drives", isDrive: true))
+        }
         let r = await shell(serial, "ls -1Ap " + quote(androidPath(dir) + "/"))
         guard r.ok else { throw ADBError(friendlyMessage(text(r))) }
         var entries: [RemoteEntry] = []
@@ -145,7 +171,7 @@ enum ADBClient {
             if isDir { name.removeLast() }
             entries.append(RemoteEntry(name: name, isDirectory: isDir, size: nil))
         }
-        return entries.sorted {
+        return top + entries.sorted {
             if $0.isDirectory != $1.isDirectory { return $0.isDirectory }
             return $0.name.localizedStandardCompare($1.name) == .orderedAscending
         }
@@ -256,8 +282,11 @@ enum ADBClient {
             return "The TV refused the file. Files over 4 GB can't go onto a FAT32 USB drive — use internal storage instead, or check free space."
         }
         if t.contains("no space left") { return "The TV is out of space." }
-        if t.contains("read-only file system") || t.contains("permission denied") {
-            return "The TV won't let adb write to that folder. Pick a folder in internal storage."
+        if t.contains("read-only file system") {
+            return "That drive is read-only on the TV. Android TVs often can't write to NTFS drives; use an exFAT drive, or internal storage."
+        }
+        if t.contains("permission denied") {
+            return "The TV won't let adb write to that folder. Pick another folder, or internal storage."
         }
         if t.contains("no such file or directory") { return "That file or folder doesn't exist on the TV." }
         if t.contains("not found") { return "Lost the connection to the TV. Try again." }

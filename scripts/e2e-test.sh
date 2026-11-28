@@ -89,7 +89,7 @@ else
 fi
 
 echo "== network debugging (adb), against a stand-in adb that keeps the TV's storage in a folder"
-mkdir -p "$WORK/sdcard" "$WORK/fakeadb"
+mkdir -p "$WORK/sdcard" "$WORK/fakeadb" "$WORK/storage/emulated" "$WORK/storage/self" "$WORK/storage/1A2B-3C4D"
 cat > "$WORK/fakeadb/adb" <<'SH'
 #!/bin/bash
 # Stand-in for Google's adb: /sdcard is a local folder; FAKE_ADB_STATE=unauthorized/refused simulates a TV that hasn't allowed this Mac.
@@ -103,15 +103,15 @@ case "$1" in
     [[ "${FAKE_ADB_STATE:-}" == "unauthorized" ]] && { echo "error: device unauthorized." >&2; exit 1; }
     echo device ;;
   shell)
-    cmd="${2//\/sdcard/$FAKE_SDCARD}"; cmd="${cmd//stat -c %s/stat -f %z}"
+    cmd="${2//\/storage/$FAKE_STORAGE}"; cmd="${cmd//\/sdcard/$FAKE_SDCARD}"; cmd="${cmd//stat -c %s/stat -f %z}"
     [[ "$cmd" == am\ * ]] && exit 0
     exec /bin/sh -c "$cmd" ;;
-  push) dest="${3/#\/sdcard/$FAKE_SDCARD}"; mkdir -p "$(dirname "$dest")"; cp "$2" "$dest" ;;
+  push) dest="${3/#\/sdcard/$FAKE_SDCARD}"; dest="${dest/#\/storage/$FAKE_STORAGE}"; mkdir -p "$(dirname "$dest")"; cp "$2" "$dest" ;;
   *) echo "unknown: $*" >&2; exit 1 ;;
 esac
 SH
 chmod +x "$WORK/fakeadb/adb"
-adb_run() { TVFERRY_DEBUG=1 TVFERRY_ADB="$WORK/fakeadb/adb" FAKE_SDCARD="$WORK/sdcard" "$BIN" --selftest-adb 127.0.0.1 5555 "$@"; }
+adb_run() { TVFERRY_DEBUG=1 TVFERRY_ADB="$WORK/fakeadb/adb" FAKE_SDCARD="$WORK/sdcard" FAKE_STORAGE="$WORK/storage" "$BIN" --selftest-adb 127.0.0.1 5555 "$@"; }
 out=$(adb_run /Movies "Movie (2024).mkv" "Q: What? <cut>.srt" "Season 1" || true)
 grep -q "done | Movie (2024).mkv -> /Movies/Movie (2024).mkv | 52428800/52428800 resumedFrom=0 verified=true" <<<"$out" || fail "adb upload: $out"
 cmp "Movie (2024).mkv" "$WORK/sdcard/Movies/Movie (2024).mkv" || fail "adb copy differs"
@@ -122,5 +122,11 @@ out=$(FAKE_ADB_STATE=unauthorized adb_run /Movies "Movie (2024).mkv" || true)
 grep -q "allow debugging" <<<"$out" || fail "unauthorized message: $out"
 out=$(FAKE_ADB_STATE=refused adb_run /Movies "Movie (2024).mkv" || true)
 grep -q "Turn on Network debugging" <<<"$out" || fail "refused message: $out"
+
+echo "== network debugging (adb) to a USB drive plugged into the TV"
+out=$(adb_run /storage/1A2B-3C4D/Movies "Movie (2024).mkv" || true)
+grep -q "root: .*\"storage\"" <<<"$out" || fail "USB drives not offered at the top level: $out"
+grep -q "done | Movie (2024).mkv -> /storage/1A2B-3C4D/Movies/Movie (2024).mkv | 52428800/52428800 resumedFrom=0 verified=true" <<<"$out" || fail "USB drive upload: $out"
+cmp "Movie (2024).mkv" "$WORK/storage/1A2B-3C4D/Movies/Movie (2024).mkv" || fail "USB drive copy differs"
 
 echo "All end-to-end checks passed."

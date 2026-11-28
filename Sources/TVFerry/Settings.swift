@@ -63,8 +63,13 @@ final class ConnectionSettings: ObservableObject {
 
     /// "Movies" for /Movies, "Internal storage" for the top level.
     static func folderTitle(_ path: String) -> String {
-        let last = path.split(separator: "/").last.map(String.init) ?? ""
-        return last.isEmpty ? "Internal storage" : last
+        let comps = path.split(separator: "/").map(String.init)
+        guard let last = comps.last else { return "Internal storage" }
+        if comps.first == "storage" {   // a USB drive plugged into the TV (network debugging)
+            if comps.count == 1 { return "USB drives" }
+            return comps.count == 2 ? "USB drive (\(last))" : "\(last) (USB)"
+        }
+        return last
     }
 }
 

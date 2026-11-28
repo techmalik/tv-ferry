@@ -138,6 +138,10 @@ struct RemoteEntry: Identifiable, Hashable {
     var name: String
     var isDirectory: Bool
     var size: Int64?
+    /// Shown instead of `name` when set ("USB drives" for the TV's /storage folder).
+    var label: String? = nil
+    /// A storage device (a USB drive) rather than an ordinary folder.
+    var isDrive = false
     var id: String { (isDirectory ? "d:" : "f:") + name }
 }
 

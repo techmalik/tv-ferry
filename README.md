@@ -44,6 +44,7 @@ TV Ferry fills that gap. Drop a movie on the window and it lands on the TV.
 | On the TV each time | Open File Manager+ and press **Start service** | Nothing: works whenever the TV is on |
 | One-time setup | Untick **Random password** | Turn on Developer options and **Network debugging**, then allow this Mac when the TV asks |
 | Needs on the Mac | Nothing | Google's `adb` tool (TV Ferry offers to download it, or uses one from Homebrew / Android Studio) |
+| Send to a USB drive on the TV | If File Manager+ shows the drive | Yes: Browse the TV… → USB drives |
 | Resume after a drop | Yes | No, the file is sent again |
 | Security | Unencrypted FTP, password-protected | Anyone you allow can fully control the TV; use on your home Wi-Fi only |
 

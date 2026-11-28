@@ -31,9 +31,9 @@ struct RemoteBrowser: View {
                 List(selection: $selection) {
                     ForEach(entries) { e in
                         HStack {
-                            Image(systemName: e.isDirectory ? "folder.fill" : "doc")
+                            Image(systemName: e.isDrive ? "externaldrive.fill" : e.isDirectory ? "folder.fill" : "doc")
                                 .foregroundStyle(e.isDirectory ? Color.accentColor : .secondary)
-                            Text(e.name).foregroundStyle(e.isDirectory ? .primary : .secondary)
+                            Text(e.label ?? e.name).foregroundStyle(e.isDirectory ? .primary : .secondary)
                             Spacer()
                             if let s = e.size, !e.isDirectory {
                                 Text(Fmt.bytes(s)).font(.caption).foregroundStyle(.secondary)

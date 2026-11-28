@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- **Network debugging (ADB) can send to a USB drive plugged into the TV.** Browse the TV… shows a **USB drives** folder when one is connected; pick a folder on it as the destination. Clearer message when a drive is read-only (often NTFS).
+
 ## 0.3.0
 - **New look:** a sidebar with the TV and your recent Send-to folders, and the queue as a table with clear status for each file. The TV can now have a name.
 - **Menu bar panel:** drop files and watch transfers from the menu bar, without opening the window. Turn it off in Settings.
