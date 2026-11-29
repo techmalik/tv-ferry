@@ -92,12 +92,16 @@ echo "== network debugging (adb), against a stand-in adb that keeps the TV's sto
 mkdir -p "$WORK/sdcard" "$WORK/fakeadb" "$WORK/storage/emulated" "$WORK/storage/self" "$WORK/storage/1A2B-3C4D"
 cat > "$WORK/fakeadb/adb" <<'SH'
 #!/bin/bash
-# Stand-in for Google's adb: /sdcard is a local folder; FAKE_ADB_STATE=unauthorized/refused simulates a TV that hasn't allowed this Mac.
+# Stand-in for Google's adb: /sdcard is a local folder; FAKE_ADB_STATE=unauthorized/refused simulates a TV that hasn't allowed this Mac,
+# stuck an adb server that can't reach the network until it is restarted, unreachable a TV that is never reachable.
 [[ "$1" == "-s" ]] && shift 2
 case "$1" in
   start-server) exit 0 ;;
+  kill-server) [[ -n "${FAKE_RESTARTED:-}" ]] && touch "$FAKE_RESTARTED"; exit 0 ;;
   connect)
     [[ "${FAKE_ADB_STATE:-}" == "refused" ]] && { echo "failed to connect to '$2': Connection refused"; exit 0; }
+    [[ "${FAKE_ADB_STATE:-}" == "unreachable" || ( "${FAKE_ADB_STATE:-}" == "stuck" && ! -f "${FAKE_RESTARTED:-/nonexistent}" ) ]] \
+      && { echo "failed to connect to '$2': No route to host"; exit 0; }
     echo "connected to $2" ;;
   get-state)
     [[ "${FAKE_ADB_STATE:-}" == "unauthorized" ]] && { echo "error: device unauthorized." >&2; exit 1; }
@@ -122,6 +126,12 @@ out=$(FAKE_ADB_STATE=unauthorized adb_run /Movies "Movie (2024).mkv" || true)
 grep -q "allow debugging" <<<"$out" || fail "unauthorized message: $out"
 out=$(FAKE_ADB_STATE=refused adb_run /Movies "Movie (2024).mkv" || true)
 grep -q "Turn on Network debugging" <<<"$out" || fail "refused message: $out"
+rm -f "$WORK/sdcard/Movies/Movie (2024).mkv" "$WORK/restarted"
+out=$(FAKE_ADB_STATE=stuck FAKE_RESTARTED="$WORK/restarted" adb_run /Movies "Movie (2024).mkv" || true)
+[[ -f "$WORK/restarted" ]] || fail "stuck adb server was not restarted: $out"
+grep -q "done | Movie (2024).mkv -> /Movies/Movie (2024).mkv" <<<"$out" || fail "upload after adb server restart: $out"
+out=$(FAKE_ADB_STATE=unreachable adb_run /Movies "Movie (2024).mkv" || true)
+grep -q "Can't reach the TV" <<<"$out" || fail "unreachable message: $out"
 
 echo "== network debugging (adb) to a USB drive plugged into the TV"
 out=$(adb_run /storage/1A2B-3C4D/Movies "Movie (2024).mkv" || true)

@@ -75,6 +75,33 @@ enum ADBClient {
         if (try? p.run()) != nil { p.waitUntilExit(); serverStarted = true }
     }
 
+    /// Stops adb's background server so the next command starts a fresh one.
+    private static func killServer(_ adb: URL) {
+        let p = Process()
+        p.executableURL = adb
+        p.arguments = ["kill-server"]
+        p.standardInput = FileHandle.nullDevice
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        if (try? p.run()) != nil { p.waitUntilExit() }
+        serverStarted = false
+    }
+
+    /// An adb server left running from before (for example by the TV Ferry that was there before an
+    /// update) can lose its permission to use the local network. It then fails at once with
+    /// "No route to host" even though the TV answers. These errors come back quickly, unlike a TV that
+    /// is switched off (which times out), so a fresh server is worth one more try.
+    static func serverMayBeStuck(_ output: String) -> Bool {
+        let t = output.lowercased()
+        return t.contains("no route to host") || t.contains("host is down") || t.contains("network is unreachable")
+    }
+
+    private static func connected(_ output: String) -> Bool {
+        let lower = output.lowercased()
+        // adb exits 0 even when it fails to connect, so read what it says.
+        return lower.contains("connected to") && !lower.contains("failed") && !lower.contains("unable")
+    }
+
     /// Runs adb with a time limit (a TV that's off can leave adb waiting for a long time).
     static func run(_ args: [String], timeout: TimeInterval = 20) async -> CurlResult {
         guard let adb = locate() else {
@@ -128,13 +155,12 @@ enum ADBClient {
 
     /// nil once the TV is connected and has allowed this Mac; otherwise what to do about it.
     static func connect(_ serial: String) async -> String? {
-        let c = await run(["connect", serial], timeout: 15)
-        let out = text(c)
-        let lower = out.lowercased()
-        // adb exits 0 even when it fails to connect, so read what it says.
-        guard lower.contains("connected to"), !lower.contains("failed"), !lower.contains("unable") else {
-            return friendlyMessage(out)
+        var out = text(await run(["connect", serial], timeout: 15))
+        if !connected(out), serverMayBeStuck(out), let adb = locate() {
+            await Task.detached { killServer(adb) }.value
+            out = text(await run(["connect", serial], timeout: 15))
         }
+        guard connected(out) else { return friendlyMessage(out) }
         let s = await run(["-s", serial, "get-state"], timeout: 10)
         if String(decoding: s.stdout, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) == "device" { return nil }
         return friendlyMessage(text(s))
