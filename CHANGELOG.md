@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.4
 - **Network debugging (ADB) recovers by itself after an update.** An adb background server left over from before an update could lose access to the local network and fail with "Can't reach the TV" even though the TV was on. TV Ferry now restarts that server and tries again once.
 
 ## 0.3.3
